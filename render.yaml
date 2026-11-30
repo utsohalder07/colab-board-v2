@@ -1,0 +1,12 @@
+# One-click free hosting on Render (https://render.com): New > Blueprint > pick this repo.
+# Gives a public https:// address that works in any browser (HTTP + WebSocket).
+# Note: Render only exposes the web port, so the phone app's raw TCP/UDP ports are
+# not reachable there; for those, run server.py on your PC (LAN / Tailscale) or a VM.
+services:
+  - type: web
+    name: collabboard
+    runtime: python
+    plan: free
+    buildCommand: "echo no dependencies"
+    startCommand: "python server/server.py"
+    healthCheckPath: /health

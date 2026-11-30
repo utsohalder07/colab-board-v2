@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>CollabBoard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a shipped productivity app, calm chrome so the drawing is the star.
+   IDEA: an iPad notes app's tool palette floating over a paper board.
+   PICTURE: the live board itself, edge to edge, with other people's pointers.
+   COLOUR and TYPE: indigo #3f51b5 chrome, white paper, laser red accent; Inter.
+   LAYOUT: top bar, full-bleed canvas, floating bottom palette, sheets and a side panel. */
+:root{color-scheme:light dark;--bg:light-dark(#eceff8,#12141c);--panel:light-dark(#ffffff,#1d2030);--soft:light-dark(#f3f4fa,#262a3c);--ink:light-dark(#161a28,#eceef6);--mute:light-dark(#5b6176,#9ca2b6);--line:light-dark(#dde0ea,#33384c);--pri:light-dark(#3f51b5,#8c9eff);--pri-ink:light-dark(#fff,#10131f);--pri-soft:light-dark(#e3e7fb,#2d3463);--red:#ff1744;--shadow:0 10px 30px light-dark(rgba(30,40,90,.16),rgba(0,0,0,.5))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+[hidden]{display:none!important}
+
+/* login */
+#login{height:100%;overflow:auto;display:grid;place-items:center;padding:24px 16px;background:radial-gradient(1200px 600px at 80% -10%,var(--pri-soft),transparent 60%),var(--bg)}
+.card{width:100%;max-width:430px;background:var(--panel);border-radius:24px;padding:28px 24px;box-shadow:var(--shadow)}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.brand b{font-size:32px;font-weight:800;letter-spacing:-.02em;line-height:1.05}
+.logo{width:48px;height:48px;border-radius:14px;background:var(--pri);display:grid;place-items:center;color:var(--pri-ink)}
+.sub{color:var(--mute);margin:0 0 20px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:14px;padding:4px;margin-bottom:18px}
+.seg button{height:44px;border-radius:11px;font-weight:600;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+label.f{display:block;margin-bottom:14px;font-size:14px;font-weight:600}
+label.f input{display:block;width:100%;margin-top:6px;height:48px;padding:0 14px;font-size:16px;border:1.5px solid var(--line);border-radius:12px;background:var(--panel)}
+label.f small{display:block;font-weight:400;color:var(--mute);margin-top:4px}
+.pw{position:relative}.pw button{position:absolute;right:6px;bottom:6px;height:36px;padding:0 10px;color:var(--mute);font-size:13px;font-weight:600}
+.primary{width:100%;height:52px;border-radius:14px;background:var(--pri);color:var(--pri-ink);font-weight:700;font-size:16px;margin-top:6px}
+.primary:disabled{opacity:.6}
+.err{color:#d32f2f;font-size:14px;min-height:21px;margin:10px 0 0}
+.how{margin:18px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
+.how b{color:var(--ink)}
+
+/* app */
+#app{height:100%;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:2px;padding:6px 6px;padding-top:max(6px,env(safe-area-inset-top));background:var(--panel);border-bottom:1px solid var(--line);z-index:3}
+.ib{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;position:relative;color:var(--ink)}
+.ib:hover{background:var(--soft)}.ib:disabled{opacity:.3}
+.title{flex:1;padding:0 6px;text-align:left;line-height:1.2;overflow:hidden}
+.title b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px}
+.title span{font-size:13px;color:var(--mute);white-space:nowrap}
+.badge{position:absolute;top:4px;right:3px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center}
+.badge.n{background:var(--pri);color:var(--pri-ink)}
+#stage{position:relative;flex:1;overflow:hidden;touch-action:none}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.chip{position:absolute;top:10px;left:10px;height:36px;padding:0 12px;border-radius:18px;background:var(--panel);box-shadow:var(--shadow);font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;z-index:2}
+.live{position:absolute;top:10px;right:10px;height:36px;padding:0 12px;border-radius:18px;background:var(--panel);box-shadow:var(--shadow);font-size:13px;display:flex;align-items:center;gap:8px;z-index:2;color:var(--mute)}
+.dot{width:9px;height:9px;border-radius:50%;background:#9e9e9e}.dot.on{background:#00c853;box-shadow:0 0 0 4px rgba(0,200,83,.18)}
+.selbar{position:absolute;top:54px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:2px;background:var(--panel);border-radius:22px;box-shadow:var(--shadow);padding:2px 4px 2px 14px;z-index:2;font-size:14px;white-space:nowrap}
+.dock{position:absolute;left:0;right:0;bottom:0;padding:0 10px max(12px,env(safe-area-inset-bottom));display:flex;justify-content:center;z-index:2;pointer-events:none}
+.tools{pointer-events:auto;display:flex;align-items:center;gap:2px;max-width:100%;overflow-x:auto;scrollbar-width:none;background:var(--panel);border-radius:30px;padding:6px 8px;box-shadow:var(--shadow)}
+.tools::-webkit-scrollbar{display:none}
+.t{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:var(--mute);position:relative;flex:none}
+.t[aria-pressed=true]{background:var(--pri-soft);color:var(--pri)}
+.t i{position:absolute;bottom:5px;left:14px;width:16px;height:3px;border-radius:2px}
+.sep{width:1px;height:28px;background:var(--line);margin:0 6px;flex:none}
+.sw{width:28px;height:28px;border-radius:50%;flex:none;margin:0 3px;border:1px solid rgba(0,0,0,.2)}
+.sw[aria-pressed=true]{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--pri)}
+.rainbow{width:36px;height:36px;border-radius:50%;padding:3px;background:conic-gradient(red,orange,yellow,lime,cyan,blue,magenta,red);flex:none;margin-left:4px}
+.rainbow span{display:block;width:100%;height:100%;border-radius:50%;border:2px solid #fff}
+
+/* sheets, dialogs, panel */
+.scrim{position:fixed;inset:0;background:rgba(10,12,25,.38);z-index:10;display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:560px;max-height:85vh;overflow:auto;background:var(--panel);border-radius:22px 22px 0 0;padding:10px 20px max(20px,env(safe-area-inset-bottom));box-shadow:var(--shadow)}
+.sheet:before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px}
+.sheet h3,.dlg h3{margin:0 0 12px;font-size:20px}
+.dlgwrap{align-items:center;padding:16px}
+.dlg{width:100%;max-width:420px;background:var(--panel);border-radius:22px;padding:22px;box-shadow:var(--shadow)}
+.dlg p{color:var(--mute);margin:0 0 14px}
+.dlg textarea{width:100%;min-height:110px;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:var(--panel);font-size:16px;resize:vertical}
+.row{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+.btn{height:44px;padding:0 18px;border-radius:12px;font-weight:600}
+.btn.p{background:var(--pri);color:var(--pri-ink)}.btn.g{background:var(--soft)}
+.mi{display:flex;align-items:center;gap:14px;width:100%;height:52px;padding:0 6px;border-radius:12px;text-align:left;font-weight:500}
+.mi:hover{background:var(--soft)}.mi:disabled{opacity:.4}
+.mi small{margin-left:auto;color:var(--mute);font-weight:400}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.grid button{aspect-ratio:1;border-radius:50%;border:1px solid rgba(0,0,0,.15)}
+.grid button[aria-pressed=true]{box-shadow:0 0 0 3px var(--panel),0 0 0 5px var(--pri)}
+.rng{display:block;margin:6px 0 14px}.rng span{display:flex;justify-content:space-between;font-size:14px;font-weight:600}
+.rng input{width:100%;height:32px;accent-color:var(--pri)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.chips button{height:40px;padding:0 14px;border-radius:20px;border:1.5px solid var(--line);font-weight:600;display:flex;align-items:center;gap:6px;font-size:14px}
+.chips button[aria-pressed=true]{background:var(--pri-soft);border-color:var(--pri);color:var(--pri)}
+.prev{height:76px;border:1px solid var(--line);border-radius:14px;background:#fff;width:100%;display:block}
+.panel{position:fixed;top:0;right:0;bottom:0;width:min(360px,92vw);background:var(--panel);z-index:11;display:flex;flex-direction:column;box-shadow:var(--shadow);padding-top:env(safe-area-inset-top)}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line)}
+.tabs button{height:50px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent}
+.tabs button[aria-pressed=true]{color:var(--pri);border-color:var(--pri)}
+.pbody{flex:1;overflow:auto;padding:14px 16px}
+.person{display:flex;align-items:center;gap:12px;padding:8px 0}
+.av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;flex:none}
+.tag{margin-left:auto;font-size:12px;font-weight:700;padding:3px 10px;border-radius:12px;background:var(--pri-soft);color:var(--pri)}
+.msgs{display:flex;flex-direction:column;gap:6px}
+.m{max-width:85%;padding:8px 12px;border-radius:14px;background:var(--soft);align-self:flex-start;overflow-wrap:anywhere}
+.m b{display:block;font-size:12px;color:var(--pri)}
+.m.me{align-self:flex-end;background:var(--pri);color:var(--pri-ink)}
+.sys{align-self:center;font-size:12px;color:var(--mute)}
+.compose{display:flex;gap:8px;padding:10px 12px max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.compose input{flex:1;height:44px;padding:0 14px;border:1.5px solid var(--line);border-radius:22px;background:var(--panel);font-size:16px}
+.stat{border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:12px}
+.stat h4{margin:0;font-size:15px}.stat p{margin:2px 0 8px;font-size:13px;color:var(--mute)}
+.kv{display:flex;justify-content:space-between;font-size:14px;padding:2px 0}.kv b{font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#1d2030;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;max-width:90vw;text-align:center;box-shadow:var(--shadow)}
+@media(prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}.panel{animation:sl .18s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.5}}@keyframes sl{from{transform:translateX(40px);opacity:.5}}}
+@media(max-width:600px){.live .txt{display:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+ <symbol id="hand" viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-6.5a1.5 1.5 0 0 1 3 0V11m0-5a1.5 1.5 0 0 1 3 0v5m0-3a1.5 1.5 0 0 1 3 0v6a7 7 0 0 1-7 7h-1.5a6 6 0 0 1-4.7-2.3L4.2 15a1.6 1.6 0 0 1 2.5-2L8 14.5"/></symbol>
+ <symbol id="pen" viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/></symbol>
+ <symbol id="pencil" viewBox="0 0 24 24"><path d="M4 20l1.2-4.2L15 6l3 3-9.8 9.8z"/><path d="M15 6l2-2 3 3-2 2M5.2 15.8l3 3"/></symbol>
+ <symbol id="fountain" viewBox="0 0 24 24"><path d="M12 3l5 7-3 8h-4l-3-8z"/><path d="M12 3v8"/><circle cx="12" cy="12" r="1.2"/><path d="M10 18v3h4v-3"/></symbol>
+ <symbol id="marker" viewBox="0 0 24 24"><path d="M9 14l7-10 4 3-7 10z"/><path d="M9 14l-2 3 1 1h3l2-1"/><path d="M4 21h8"/></symbol>
+ <symbol id="highlighter" viewBox="0 0 24 24"><path d="M9 15l8.5-10.5 3 2.5L12 17.5z"/><path d="M9 15l-1 3 4-.5"/><path d="M3 21h11" stroke-width="3.5" opacity=".45"/></symbol>
+ <symbol id="eraser" viewBox="0 0 24 24"><path d="M8.5 20H20M4.6 14.6l9-9a2 2 0 0 1 2.8 0l3 3a2 2 0 0 1 0 2.8L12 18.8a4 4 0 0 1-2.8 1.2H8.6a4 4 0 0 1-2.8-1.2l-1.2-1.2a2 2 0 0 1 0-3z"/><path d="M9 10l5 5"/></symbol>
+ <symbol id="objeraser" viewBox="0 0 24 24"><path d="M5 8c3-3 6 3 9 0s4-2 5-1"/><path d="M5 14c3-3 6 3 9 0"/><path d="M15 15l5 5m0-5l-5 5"/></symbol>
+ <symbol id="lasso" viewBox="0 0 24 24"><path d="M7.5 17.5C4.5 16.4 3 14.5 3 12c0-4.4 4-8 9-8s9 3.6 9 8-4 8-9 8c-1 0-2-.1-2.8-.4" stroke-dasharray="3 2.6"/><circle cx="7" cy="17" r="2"/><path d="M7 19v2"/></symbol>
+ <symbol id="line" viewBox="0 0 24 24"><path d="M5 19L19 5"/></symbol>
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19L19 5M10 5h9v9"/></symbol>
+ <symbol id="rect" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/></symbol>
+ <symbol id="ellipse" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></symbol>
+ <symbol id="text" viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></symbol>
+ <symbol id="note" viewBox="0 0 24 24"><path d="M5 4h14v10l-5 6H5z"/><path d="M14 20v-6h5M8 9h8M8 12h5"/></symbol>
+ <symbol id="laser" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="7.5" opacity=".5"/><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5"/></symbol>
+ <symbol id="undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+ <symbol id="redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
+ <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></symbol>
+ <symbol id="chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/></symbol>
+ <symbol id="more" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="19" r="1.3" fill="currentColor"/></symbol>
+ <symbol id="leave" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+ <symbol id="board" viewBox="0 0 24 24"><path d="M4 18c3-6 5-9 7-9s1 7 3 7 3-5 6-9"/></symbol>
+ <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
+ <symbol id="trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+ <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+ <symbol id="send" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z"/></symbol>
+ <symbol id="zoom" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M8 11h6M11 8v6"/></symbol>
+</svg>
+
+<main id="login">
+ <form class="card" id="lf" autocomplete="off">
+  <div class="brand"><div class="logo"><svg class="i"><use href="#board"/></svg></div><b>CollabBoard</b></div>
+  <p class="sub">Draw together in real time, from any phone, tablet or laptop.</p>
+  <div class="seg" role="group" aria-label="Mode">
+   <button type="button" id="mJoin" aria-pressed="true">Join room</button>
+   <button type="button" id="mCreate" aria-pressed="false">Create room</button>
+  </div>
+  <label class="f">Your name<input id="fName" maxlength="24" required autocapitalize="words"></label>
+  <label class="f">Room name<input id="fRoom" maxlength="40" required autocapitalize="off" spellcheck="false"></label>
+  <label class="f pw"><span id="pwLabel">Room password</span><input id="fPw" type="password" maxlength="64" required autocapitalize="off"><button type="button" id="pwShow">Show</button></label>
+  <small id="pwHelp" class="note" hidden>At least 4 characters. Share it with your team.</small>
+  <button class="primary" id="go" type="submit">Join room</button>
+  <p class="err" id="lerr" role="alert"></p>
+  <p class="how"><b>How it works:</b> room login, strokes and chat travel reliably, like TCP. Live pointers and the laser are newest-wins and may drop, like UDP. Watch both in ⋮ › Network.</p>
+ </form>
+</main>
+
+<div id="app" hidden>
+ <header class="top">
+  <button class="ib" id="bLeave" aria-label="Leave room"><svg class="i"><use href="#leave"/></svg></button>
+  <button class="title" id="bInfo"><b id="rTitle">Room</b><span id="rSub">1 in room</span></button>
+  <button class="ib" id="bUndo" aria-label="Undo" disabled><svg class="i"><use href="#undo"/></svg></button>
+  <button class="ib" id="bRedo" aria-label="Redo" disabled><svg class="i"><use href="#redo"/></svg></button>
+  <button class="ib" id="bPeople" aria-label="Participants"><svg class="i"><use href="#people"/></svg><span class="badge n" id="pCount">1</span></button>
+  <button class="ib" id="bChat" aria-label="Chat"><svg class="i"><use href="#chat"/></svg><span class="badge" id="unread" hidden>0</span></button>
+  <button class="ib" id="bMenu" aria-label="Menu"><svg class="i"><use href="#more"/></svg></button>
+ </header>
+ <div id="stage">
+  <canvas id="cv"></canvas>
+  <button class="chip" id="zoomChip"><svg class="i" style="width:16px;height:16px"><use href="#zoom"/></svg><span id="zoomTxt">100%</span></button>
+  <div class="live"><span class="dot" id="liveDot"></span><span class="txt" id="liveTxt">Connecting…</span></div>
+  <div class="selbar" id="selbar" hidden><span id="selN">0 selected</span>
+   <button class="ib" id="sDup" aria-label="Duplicate"><svg class="i"><use href="#copy"/></svg></button>
+   <button class="ib" id="sDel" aria-label="Delete"><svg class="i"><use href="#trash"/></svg></button>
+   <button class="ib" id="sX" aria-label="Deselect"><svg class="i"><use href="#x"/></svg></button></div>
+  <div class="dock"><div class="tools" id="tools"></div></div>
+ </div>
+</div>
+<div id="layer"></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} } };
+const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2,'0')).join('');
+async function sha(t){
+  if (crypto.subtle) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,'0')).join(''); }
+  let h1 = 0x811c9dc5, h2 = 0x1000193; for (const ch of t) { const c = ch.codePointAt(0); h1 = Math.imul(h1 ^ c, 16777619) >>> 0; h2 = Math.imul(h2 + c, 2654435761) >>> 0; }
+  return (h1.toString(16) + h2.toString(16)).padStart(16,'0').repeat(4);
+}
+const r1 = v => Math.round(v * 10) / 10;
+const num = (v, d=0) => typeof v === 'number' && isFinite(v) ? v : d;
+const col = v => typeof v === 'number' ? '#' + (v & 0xFFFFFF).toString(16).padStart(6, '0') : (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : '#000000');
+const argb = h => 0xFF000000 + parseInt(col(h).slice(1), 16);   // '#rrggbb' -> ARGB int used by the server and app
+
+// ---------------------------------------------------------------- config
+const TOOLS = {
+  hand:{label:'Move', icon:'hand'},
+  pen:{label:'Pen', icon:'pen', w:3, o:1, min:1, max:20, stroke:1},
+  pencil:{label:'Pencil', icon:'pencil', w:2.5, o:.85, min:1, max:12, stroke:1},
+  fountain:{label:'Fountain pen', icon:'fountain', w:4, o:1, min:1, max:20, stroke:1},
+  marker:{label:'Marker', icon:'marker', w:8, o:1, min:3, max:40, stroke:1},
+  highlighter:{label:'Highlighter', icon:'highlighter', w:22, o:.35, min:8, max:60, stroke:1},
+  eraser:{label:'Eraser', icon:'eraser', w:24, min:6, max:120, stroke:1},
+  objeraser:{label:'Object eraser', icon:'objeraser', w:16, min:6, max:80},
+  lasso:{label:'Lasso select', icon:'lasso'},
+  line:{label:'Line', icon:'line', w:3, min:1, max:20, shape:1},
+  arrow:{label:'Arrow', icon:'arrow', w:3, min:1, max:20, shape:1},
+  rect:{label:'Rectangle', icon:'rect', w:3, min:1, max:20, shape:1},
+  ellipse:{label:'Circle', icon:'ellipse', w:3, min:1, max:20, shape:1},
+  text:{label:'Text', icon:'text', w:24, min:12, max:96},
+  note:{label:'Sticky note', icon:'note'},
+  laser:{label:'Laser pointer', icon:'laser'},
+};
+const PALETTE = ['#000000','#424242','#9e9e9e','#ffffff','#795548','#3e2723','#d32f2f','#ff5252','#f57c00','#ffb300','#ffeb3b','#cddc39','#388e3c','#00c853','#009688','#00bcd4','#2196f3','#1a237e','#3f51b5','#673ab7','#9c27b0','#e91e63','#ff80ab','#b388ff'];
+const NOTE_COLORS = ['#fff59d','#ffcc80','#a5d6a7','#90caf9','#f48fb1'];
+const USER_COLORS = ['#e6194b','#3cb44b','#4363d8','#f58231','#911eb4','#0097a7','#f032e6','#9a6324','#469990','#808000'];
+const BG = { blank:['Blank','#ffffff'], grid:['Grid','#ffffff'], dots:['Dots','#ffffff'], lined:['Lined paper','#fffdf5'], dark:['Chalkboard','#22312b'] };
+
+// ---------------------------------------------------------------- state
+const ss = { get(k){ try { return sessionStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { sessionStorage.setItem(k,v); } catch(e){} } };
+let sid = ss.get('cb.sid') || hex(8); ss.set('cb.sid', sid);   // one id per tab, kept across reloads
+const myColor = USER_COLORS[parseInt(sid.slice(0,2),16) % USER_COLORS.length];
+let db = null, roomApi = null, room = null, key = '', roomRef = null, roomData = {}, myName = '', joinedAt = 0;
+let unsubs = [];
+const items = new Map(), live = new Map(), rptr = new Map();
+let peers = [], chat = [], unread = 0, panelTab = null, lastSeen = 0;
+let tool = 'pen', lastShape = 'rect', color = '#000000', recent = ['#000000','#2196f3','#d32f2f','#388e3c'], noteColor = NOTE_COLORS[0], fillShapes = false, pencilOnly = false, pencilSeen = false;
+const setts = {}; for (const [k,t] of Object.entries(TOOLS)) if (t.w) setts[k] = {w:t.w, o:t.o ?? 1};
+const view = {s:1, ox:0, oy:0};
+let undoS = [], redoS = [], counter = 0, simLoss = 0;
+const stats = {dbOut:0, dbIn:0, emitOut:0, emitIn:0, presOut:0, presIn:0, gaps:0, simDrop:0};
+const newId = () => sid + '-' + Date.now().toString(36) + '-' + (++counter);
+function toast(msg){ const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
+
+const C = window.claude;
+// Two ways to run: inside Claude (shared store + realtime room), or served by server.py,
+// where any browser talks to the Python server over a WebSocket (TCP) on /ws.
+const WS = !(C && C.use);
+let ws = null, wsWelcome = null, myId = 0, hostId = 0, wsUsers = [], pingTimer = 0, rtt = null, lastPktSeq = 0;
+function wsSend(m, pointer){
+  if (!ws || ws.readyState !== 1) return;
+  ws.send(JSON.stringify(m));
+  if (pointer) stats.presOut++; else stats.dbOut++;
+}
+const toWire = it => { const d = toDoc(it); d.id = it.id; d.c = argb(d.c); delete d.t; return d; };
+const dbP = C && C.use ? C.use('db') : Promise.resolve(null);
+const roomP = C && C.use ? C.use('room') : Promise.resolve(null);
+dbP.then(d => { db = d; }).catch(() => {});
+roomP.then(r => { roomApi = r; }).catch(() => {});
+
+// ================================================================ login
+let createMode = false;
+function setMode(c){
+  createMode = c;
+  $('#mJoin').setAttribute('aria-pressed', !c); $('#mCreate').setAttribute('aria-pressed', c);
+  $('#go').textContent = c ? 'Create & enter room' : 'Join room';
+  $('#pwLabel').textContent = c ? 'Set a room password' : 'Room password';
+  $('#pwHelp').hidden = !c;
+}
+$('#mJoin').onclick = () => setMode(false);
+$('#mCreate').onclick = () => setMode(true);
+$('#pwShow').onclick = () => { const p = $('#fPw'); p.type = p.type === 'password' ? 'text' : 'password'; $('#pwShow').textContent = p.type === 'password' ? 'Show' : 'Hide'; };
+$('#fName').value = ls.get('cb.name') || '';
+$('#fRoom').value = ls.get('cb.room') || '';
+
+$('#lf').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('#fName').value.trim(), rname = $('#fRoom').value.trim(), pw = $('#fPw').value;
+  const err = $('#lerr'); err.textContent = '';
+  if (!name || !rname || !pw) { err.textContent = 'Fill in all fields.'; return; }
+  if (createMode && pw.length < 4) { err.textContent = 'Password must be at least 4 characters.'; return; }
+  const go = $('#go'); go.disabled = true; go.textContent = 'Connecting…';
+  try {
+    if (WS) {
+      await wsLogin(name, rname, pw);
+      ls.set('cb.name', name); ls.set('cb.room', rname); myName = name;
+      await enterRoom();
+      return;
+    }
+    const d = await Promise.race([dbP, new Promise(r => setTimeout(() => r(null), 10000))]);
+    if (!d) throw new Error('Can\'t reach the shared board. Open this page signed in to Claude, with at least Contributor access.');
+    db = d;
+    key = (await sha(rname.toLowerCase())).slice(0, 32);
+    const ref = db.doc('rooms/' + key);
+    const snap = await ref.get();
+    if (createMode) {
+      if (snap.exists) throw new Error('A room with this name already exists. Join it or pick another name.');
+      const salt = hex(16);
+      await ref.set({ name: rname, salt, pw: await sha(salt + ':' + pw), host: sid, hostName: name, bg: 'grid', created: Date.now() });
+      stats.dbOut++;
+    } else {
+      if (!snap.exists) throw new Error('Room not found. Check the room name.');
+      const r = snap.data();
+      await new Promise(res => setTimeout(res, 250));
+      if ((await sha(String(r.salt) + ':' + pw)) !== r.pw) throw new Error('Wrong password.');
+    }
+    ls.set('cb.name', name); ls.set('cb.room', rname);
+    myName = name; roomRef = ref;
+    await enterRoom();
+  } catch (ex) {
+    err.textContent = ex && ex.message ? ex.message : 'Could not enter the room.';
+    if (ex && ex.code === 'invalid_argument') err.textContent = 'You can view this page but not draw. Ask the owner for Contributor access.';
+  } finally {
+    go.disabled = false; setMode(createMode);
+  }
+});
+
+function wsLogin(name, rname, pw){
+  return new Promise((resolve, reject) => {
+    let sock;
+    try { sock = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); }
+    catch (e) { return reject(new Error('Open this page from your CollabBoard server address (for example http://192.168.0.15:8080).')); }
+    let done = false;
+    const fail = msg => { if (done) return; done = true; clearTimeout(timer); try { sock.close(); } catch (e) {} reject(new Error(msg)); };
+    const timer = setTimeout(() => fail('The server did not answer.'), 10000);
+    sock.onopen = () => sock.send(JSON.stringify({ type: createMode ? 'create' : 'join', name, room: rname, password: pw }));
+    sock.onerror = () => fail('Cannot reach the CollabBoard server. Is server.py running?');
+    sock.onclose = () => fail('The server closed the connection.');
+    sock.onmessage = ev => {
+      let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.type !== 'welcome') return fail(String(m.msg || 'Could not enter the room.'));
+      done = true; clearTimeout(timer); ws = sock; wsWelcome = m; resolve();
+    };
+  });
+}
+
+// ================================================================ room
+async function enterRoom(){
+  items.clear(); live.clear(); rptr.clear(); chat = []; unread = 0; undoS = []; redoS = []; peers = [];
+  joinedAt = Date.now(); lastSeen = joinedAt;
+  $('#login').hidden = true; $('#app').hidden = false;
+  resize(); resetView(); buildTools(); updateTop();
+  if (WS) return wsEnter();
+
+  unsubs.push(roomRef.onSnapshot(s => {
+    stats.dbIn++;
+    if (!s.exists) { toast('This room was deleted'); return; }
+    roomData = s.data() || {};
+    $('#rTitle').textContent = String(roomData.name || 'Room');
+    baseDirty = true; req(); updateTop();
+  }, () => {}));
+
+  const loadTimer = setTimeout(() => toast('Board is taking a while to load…'), 10000);
+  unsubs.push(db.collection('rooms/' + key + '/items').orderBy('t').onSnapshot(s => {
+    clearTimeout(loadTimer);
+    for (const ch of s.docChanges()) {
+      stats.dbIn++;
+      if (ch.type === 'removed') { items.delete(ch.doc.id); continue; }
+      const it = clean(ch.doc.id, ch.doc.data());
+      if (it) { items.set(it.id, it); live.delete(it.id); }
+    }
+    for (const id of selection) if (!items.has(id)) selection.delete(id);
+    baseDirty = true; req(); updateSel();
+  }, e => { clearTimeout(loadTimer); toast(e.code === 'quota_exceeded' ? 'Board storage is full' : 'Lost the board connection'); }));
+
+  unsubs.push(db.collection('rooms/' + key + '/chat').orderBy('t', 'desc').limit(80).onSnapshot(s => {
+    chat = s.docs.map(d => d.data()).filter(Boolean).reverse();
+    stats.dbIn++;
+    if (panelTab === 'chat') lastSeen = Date.now();
+    unread = Math.min(99, chat.filter(m => num(m.t) > lastSeen && m.sid !== sid).length);
+    updateTop(); if (panelTab === 'chat') renderPanel();
+  }, () => {}));
+
+  const api = await Promise.race([roomP, new Promise(r => setTimeout(() => r(null), 10000))]);
+  roomApi = api;
+  if (api) {
+    try {
+      room = await api.join('r' + key.slice(0, 40));
+      room.presence({ name: myName, color: myColor, sid, j: joinedAt });
+      unsubs.push(room.onPeers(ch => {
+        peers = ch.peers;
+        for (const p of [...ch.joined, ...ch.updated]) onPeerPresence(p);
+        for (const p of ch.left) rptr.delete(p.peer);
+        updateTop(); if (panelTab === 'people') renderPanel(); req();
+      }, () => setLive(false)));
+      unsubs.push(room.on('seg', onSeg, () => {}));
+      unsubs.push(room.onConnection(setLive, () => setLive(false)));
+    } catch (e) { room = null; setLive(false); }
+  } else setLive(false);
+}
+
+function wsEnter(){
+  const w = wsWelcome; wsWelcome = null;
+  myId = num(w.id); sid = String(myId); hostId = num(w.host_id);
+  roomData = { name: String(w.room || 'Room'), bg: BG[w.background] ? w.background : 'grid' };
+  $('#rTitle').textContent = roomData.name;
+  for (const d of (Array.isArray(w.items) ? w.items : [])) { const it = clean(String(d.id), d); if (it) items.set(it.id, it); }
+  setUsers(w.users);
+  ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (m && typeof m === 'object') onWs(m); };
+  ws.onclose = () => { if (!ws) return; ws = null; clearInterval(pingTimer); setLive(false); dialog('Connection lost', '<p>The connection to the server was closed.</p>', [{ label: 'Back to start', p: 1, fn: leaveRoom }]); };
+  ws.onerror = () => {};
+  clearInterval(pingTimer); pingTimer = setInterval(() => wsSend({ type: 'ping', t: Date.now() }), 2000);
+  setLive(true); baseDirty = true; req(); updateTop();
+}
+function setUsers(list){
+  wsUsers = (Array.isArray(list) ? list : []).map((u, i) => ({ name: String(u.name || 'Someone').slice(0, 24), color: col(u.color), sid: String(u.id), j: i }));
+  for (const [id, l] of live) if (!wsUsers.some(u => u.sid === String(l.uid))) { live.delete(id); items.set(id, l); baseDirty = true; }
+}
+function onWs(m){
+  if (m.type !== 'pointers' && m.type !== 'pong') stats.dbIn++;
+  switch (m.type) {
+    case 'add': { const d = m.item || {}; const it = clean(String(d.id), d); if (!it) break;
+      if (m.live) { it.seen = Date.now() + 1e9; live.set(it.id, it); } else { items.set(it.id, it); live.delete(it.id); baseDirty = true; } break; }
+    case 'append': { const id = String(m.id), t = live.get(id) || items.get(id); if (!t) break;
+      t.pts.push(...(Array.isArray(m.pts) ? m.pts : []).filter(v => typeof v === 'number')); if (!live.has(id)) baseDirty = true; break; }
+    case 'end': { const id = String(m.id), l = live.get(id); if (l) { live.delete(id); items.set(id, l); baseDirty = true; } break; }
+    case 'remove': for (const id of (m.ids || [])) { items.delete(String(id)); live.delete(String(id)); selection.delete(String(id)); } baseDirty = true; updateSel(); break;
+    case 'move': for (const id of (m.ids || [])) { const it = items.get(String(id)); if (it) translate(it, num(m.dx), num(m.dy)); } baseDirty = true; break;
+    case 'clear': items.clear(); live.clear(); selection.clear(); undoS = []; redoS = []; baseDirty = true; updateSel(); toast(String(m.by || 'The host') + ' cleared the board'); break;
+    case 'background': if (BG[m.background]) roomData.bg = m.background; baseDirty = true; break;
+    case 'users': { const was = isHost(); hostId = num(m.host_id, hostId); setUsers(m.users); if (!was && isHost()) toast('You are now the host'); if (panelTab === 'people') renderPanel(); break; }
+    case 'chat': chat.push({ from: String(m.from || ''), sid: m.uid === undefined ? '' : String(m.uid), text: String(m.text || '').slice(0, 500), t: Date.now() });
+      if (chat.length > 200) chat.shift();
+      if (panelTab === 'chat') { lastSeen = Date.now(); renderPanel(); }
+      unread = Math.min(99, chat.filter(x => x.t > lastSeen && x.from && x.sid !== sid).length); break;
+    case 'error': toast(String(m.msg || 'Error')); break;
+    case 'pong': rtt = Date.now() - num(m.t); break;
+    case 'pointers': onWsPointers(m); break;
+  }
+  req(); updateTop();
+}
+function onWsPointers(m){
+  stats.presIn++;
+  if (Math.random() < simLoss) { stats.simDrop++; return; }
+  const seq = num(m.seq);
+  if (seq <= lastPktSeq) return;
+  if (lastPktSeq && seq > lastPktSeq + 1) stats.gaps += Math.min(50, seq - lastPktSeq - 1);
+  lastPktSeq = seq;
+  const p = m.p && typeof m.p === 'object' ? m.p : {}, now = Date.now();
+  for (const [uid, v] of Object.entries(p)) {
+    if (uid === sid || !Array.isArray(v) || v.length < 3) continue;
+    const [x, y, f] = v.map(z => num(z)), u = wsUsers.find(u => u.sid === uid) || {};
+    let rp = rptr.get(uid);
+    if (!rp) { rp = { x, y, tx: x, ty: y, f: 0, trail: [], seq: 0, last: 0 }; rptr.set(uid, rp); }
+    rp.tx = x; rp.ty = y; rp.f = f === 2 ? 2 : 1; rp.last = now; rp.name = u.name || 'Someone'; rp.color = u.color || '#2196f3';
+    if (rp.f === 2) rp.trail.push([x, y, now]);
+  }
+  for (const [uid, rp] of rptr) if (!(uid in p)) rp.f = 0;
+}
+
+function setLive(on){
+  $('#liveDot').classList.toggle('on', !!on);
+  $('#liveTxt').textContent = on ? 'Live' : WS ? 'Disconnected' : (room ? 'Reconnecting…' : 'Saved only (no live)');
+}
+
+function leaveRoom(){
+  for (const u of unsubs) { try { u(); } catch(e){} }
+  unsubs = [];
+  if (room) { room.leave().catch(() => {}); room = null; }
+  if (ws) { const w = ws; ws = null; clearInterval(pingTimer); try { w.close(); } catch (e) {} }
+  closeLayer(); $('#app').hidden = true; $('#login').hidden = false; $('#fPw').value = '';
+}
+
+function isHost(){
+  if (WS) return hostId === myId;
+  const h = roomData.host;
+  const present = peers.map(p => p.presence || {}).filter(p => typeof p.sid === 'string');
+  if (!present.length || present.some(p => p.sid === h)) return h === sid;
+  const first = present.slice().sort((a,b) => num(a.j) - num(b.j))[0];
+  return first.sid === sid;
+}
+function people(){
+  if (WS) return wsUsers.length ? wsUsers : [{ name: myName, color: myColor, sid, j: 0 }];
+  const seen = new Map();
+  for (const p of peers) { const pr = p.presence || {}; if (typeof pr.sid === 'string' && !seen.has(pr.sid)) seen.set(pr.sid, pr); }
+  if (!seen.has(sid)) seen.set(sid, { name: myName, color: myColor, sid, j: joinedAt });
+  return [...seen.values()];
+}
+
+// ---------------------------------------------------------------- items
+function clean(id, d){
+  if (!d || typeof d !== 'object') return null;
+  const k = d.k;
+  const it = { id, k, uid: String(d.uid || ''), t: num(d.t) };
+  if (k === 'stroke') {
+    it.tool = TOOLS[d.tool] && TOOLS[d.tool].stroke ? d.tool : 'pen';
+    it.c = col(d.c); it.w = num(d.w, 3); it.o = num(d.o, 1);
+    it.pts = Array.isArray(d.pts) ? d.pts.filter(v => typeof v === 'number').slice(0, 30000) : [];
+  } else if (k === 'shape') {
+    it.shape = ['line','arrow','rect','ellipse'].includes(d.shape) ? d.shape : 'rect';
+    it.c = col(d.c); it.w = num(d.w, 3); it.fill = !!d.fill;
+    it.x1 = num(d.x1); it.y1 = num(d.y1); it.x2 = num(d.x2); it.y2 = num(d.y2);
+  } else if (k === 'text' || k === 'note') {
+    it.x1 = num(d.x); it.y1 = num(d.y); it.text = String(d.text || '').slice(0, 500); it.c = col(d.c); it.w = num(d.size, 24);
+  } else return null;
+  return it;
+}
+function toDoc(it){
+  const b = { k: it.k, uid: it.uid, t: it.t || Date.now() };
+  if (it.k === 'stroke') Object.assign(b, { tool: it.tool, c: it.c, w: r1(it.w), o: it.o, pts: it.pts });
+  else if (it.k === 'shape') Object.assign(b, { shape: it.shape, c: it.c, w: r1(it.w), fill: it.fill, x1: r1(it.x1), y1: r1(it.y1), x2: r1(it.x2), y2: r1(it.y2) });
+  else Object.assign(b, { x: r1(it.x1), y: r1(it.y1), text: it.text, c: it.c, size: r1(it.w) });
+  return b;
+}
+const copyItem = it => JSON.parse(JSON.stringify(it));
+function save(it){
+  if (WS) {
+    const existed = items.has(it.id);
+    items.set(it.id, it); baseDirty = true; req();
+    if (existed) wsSend({ type: 'remove', ids: [it.id] });   // changed item: replace it
+    wsSend({ type: 'add', item: toWire(it) });
+    return;
+  }
+  items.set(it.id, it); baseDirty = true; req();
+  stats.dbOut++;
+  db.doc('rooms/' + key + '/items/' + it.id).set(toDoc(it)).catch(e => toast(e.code === 'quota_exceeded' ? 'Board storage is full' : e.code === 'invalid_argument' ? 'You don\'t have permission to draw here' : 'Could not save, check your connection'));
+}
+function drop(id){
+  if (!items.delete(id)) return;
+  if (WS) { baseDirty = true; req(); wsSend({ type: 'remove', ids: [id] }); return; }
+  baseDirty = true; req(); stats.dbOut++;
+  db.doc('rooms/' + key + '/items/' + id).delete().catch(() => {});
+}
+function pushUndo(a){ undoS.push(a); if (undoS.length > 100) undoS.shift(); redoS = []; updateTop(); }
+function applyAct(a, inverse){
+  const kind = inverse ? {add:'remove', remove:'add', move:'move'}[a.type] : a.type;
+  if (kind === 'add') for (const it of a.items) save(copyItem(it));
+  else if (kind === 'remove') for (const it of a.items) drop(it.id);
+  else for (const it of (inverse ? a.before : a.after)) if (items.has(it.id)) save(copyItem(it));
+}
+function undo(){ const a = undoS.pop(); if (!a) return; applyAct(a, true); redoS.push(a); updateTop(); }
+function redo(){ const a = redoS.pop(); if (!a) return; applyAct(a, false); undoS.push(a); updateTop(); }
+
+// ---------------------------------------------------------------- geometry
+const mctx = document.createElement('canvas').getContext('2d');
+function textLines(it){
+  if (it.k === 'note') {
+    mctx.font = '18px Inter, system-ui, sans-serif';
+    const out = [];
+    for (const para of it.text.split('\n')) {
+      let line = '';
+      for (const word of para.split(' ')) {
+        const tryL = line ? line + ' ' + word : word;
+        if (mctx.measureText(tryL).width > 192 && line) { out.push(line); line = word; } else line = tryL;
+      }
+      out.push(line);
+    }
+    return out;
+  }
+  return it.text.split('\n');
+}
+function bounds(it){
+  if (it.k === 'stroke') {
+    const p = it.pts; if (!p.length) return [0,0,0,0];
+    let a = p[0], b = p[1], c = p[0], d = p[1];
+    for (let i = 0; i + 1 < p.length; i += 3) { a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i+1]); d = Math.max(d, p[i+1]); }
+    return [a - it.w, b - it.w, c + it.w, d + it.w];
+  }
+  if (it.k === 'shape') { const m = it.w + 12; return [Math.min(it.x1,it.x2) - m, Math.min(it.y1,it.y2) - m, Math.max(it.x1,it.x2) + m, Math.max(it.y1,it.y2) + m]; }
+  if (it.k === 'text') {
+    mctx.font = it.w + 'px Inter, system-ui, sans-serif';
+    const lines = textLines(it); const w = Math.max(...lines.map(l => mctx.measureText(l).width), 10);
+    return [it.x1, it.y1, it.x1 + w, it.y1 + lines.length * it.w * 1.25];
+  }
+  const h = Math.max(140, textLines(it).length * 22.5 + 28);
+  return [it.x1, it.y1, it.x1 + 220, it.y1 + h];
+}
+function segDist(px, py, ax, ay, bx, by){
+  const dx = bx - ax, dy = by - ay, l2 = dx*dx + dy*dy;
+  let t = l2 ? ((px-ax)*dx + (py-ay)*dy) / l2 : 0; t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (ax + t*dx), py - (ay + t*dy));
+}
+function hit(it, x, y, r){
+  const b = bounds(it);
+  if (x < b[0]-r || x > b[2]+r || y < b[1]-r || y > b[3]+r) return false;
+  if (it.k === 'stroke') {
+    const p = it.pts, tol = r + it.w/2, n = p.length/3|0;
+    if (n === 1) return Math.hypot(p[0]-x, p[1]-y) <= tol;
+    for (let i = 3; i + 1 < p.length; i += 3) if (segDist(x, y, p[i-3], p[i-2], p[i], p[i+1]) <= tol) return true;
+    return false;
+  }
+  if (it.k === 'shape') {
+    const tol = r + it.w/2, {x1,y1,x2,y2} = it;
+    if (it.shape === 'line' || it.shape === 'arrow') return segDist(x,y,x1,y1,x2,y2) <= tol;
+    const L = Math.min(x1,x2), R = Math.max(x1,x2), T = Math.min(y1,y2), B = Math.max(y1,y2);
+    if (it.shape === 'rect') {
+      if (it.fill && x >= L && x <= R && y >= T && y <= B) return true;
+      return segDist(x,y,L,T,R,T) <= tol || segDist(x,y,R,T,R,B) <= tol || segDist(x,y,R,B,L,B) <= tol || segDist(x,y,L,B,L,T) <= tol;
+    }
+    const rx = Math.max((R-L)/2, 1), ry = Math.max((B-T)/2, 1), nx = (x-(L+R)/2)/rx, ny = (y-(T+B)/2)/ry, d = Math.hypot(nx, ny);
+    return (it.fill && d <= 1) || Math.abs(d - 1) * Math.min(rx, ry) <= tol;
+  }
+  return true;
+}
+function samples(it){
+  if (it.k === 'stroke') { const o = []; for (let i = 0; i + 1 < it.pts.length; i += 3) o.push([it.pts[i], it.pts[i+1]]); return o; }
+  if (it.k === 'shape') return [[it.x1,it.y1],[it.x2,it.y2],[(it.x1+it.x2)/2,(it.y1+it.y2)/2]];
+  const b = bounds(it); return [[(b[0]+b[2])/2, (b[1]+b[3])/2]];
+}
+function inPoly(x, y, poly){
+  let ins = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [ax, ay] = poly[i], [bx, by] = poly[j];
+    if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) ins = !ins;
+  }
+  return ins;
+}
+function translate(it, dx, dy){
+  if (it.k === 'stroke') { for (let i = 0; i + 1 < it.pts.length; i += 3) { it.pts[i] = r1(it.pts[i] + dx); it.pts[i+1] = r1(it.pts[i+1] + dy); } }
+  else { it.x1 += dx; it.y1 += dy; if (it.k === 'shape') { it.x2 += dx; it.y2 += dy; } }
+}
+
+// ================================================================ rendering
+const cv = $('#cv'), ctx = cv.getContext('2d');
+const base = document.createElement('canvas'), bctx = base.getContext('2d');
+const ink = document.createElement('canvas'), ictx = ink.getContext('2d');
+const scratch = document.createElement('canvas'), sctx = scratch.getContext('2d');
+let dpr = 1, W = 0, H = 0, baseDirty = true, raf = 0;
+function resize(){
+  const r = $('#stage').getBoundingClientRect();
+  dpr = Math.min(window.devicePixelRatio || 1, 2.5); W = r.width; H = r.height;
+  for (const c of [cv, base, ink, scratch]) { c.width = Math.max(1, Math.round(W * dpr)); c.height = Math.max(1, Math.round(H * dpr)); }
+  baseDirty = true; req();
+}
+const stageRO = new ResizeObserver(resize); stageRO.observe($('#stage'));
+const req = () => { if (!raf) raf = requestAnimationFrame(draw); };
+const worldT = g => g.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.ox, dpr * view.oy);
+const toWorld = (x, y) => [(x - view.ox) / view.s, (y - view.oy) / view.s];
+
+function strokePath(g, it){
+  const p = it.pts, n = p.length / 3 | 0;
+  g.beginPath(); g.moveTo(p[0], p[1]);
+  if (n === 1) { g.lineTo(p[0] + .01, p[1]); return g.stroke(); }
+  for (let i = 1; i < n - 1; i++) { const x = p[i*3], y = p[i*3+1], qx = p[i*3+3], qy = p[i*3+4]; g.quadraticCurveTo(x, y, (x+qx)/2, (y+qy)/2); }
+  g.lineTo(p[(n-1)*3], p[(n-1)*3+1]); g.stroke();
+}
+function seeded(s){ let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => ((h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0) / 4294967296); }
+function drawStroke(g, it){
+  const p = it.pts, n = p.length / 3 | 0; if (!n) return;
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+  if (it.tool === 'eraser') { g.globalCompositeOperation = 'destination-out'; g.strokeStyle = '#000'; g.lineWidth = it.w; strokePath(g, it); g.restore(); return; }
+  const pressureTool = (it.tool === 'fountain' || it.tool === 'pencil') && n > 1;
+  if (pressureTool) {
+    const alpha = it.o ?? 1, useS = alpha < .99;
+    let t = g;
+    if (useS) { sctx.setTransform(1,0,0,1,0,0); sctx.clearRect(0, 0, scratch.width, scratch.height); sctx.setTransform(g.getTransform()); t = sctx; t.lineCap = 'round'; }
+    let hasP = false; for (let i = 0; i < n; i++) if (Math.abs(p[i*3+2] - 1) > .02) { hasP = true; break; }
+    t.strokeStyle = it.c; let prev = it.w;
+    for (let i = 1; i < n; i++) {
+      const ax = p[i*3-3], ay = p[i*3-2], bx = p[i*3], by = p[i*3+1], pr = p[i*3+2];
+      let w;
+      if (hasP) w = it.tool === 'fountain' ? it.w * (.25 + 1.25 * pr) : it.w * (.5 + .8 * pr);
+      else if (it.tool === 'fountain') w = it.w * Math.max(.35, Math.min(1.3, 1.5 - Math.hypot(bx-ax, by-ay) / (it.w * 4)));
+      else w = it.w;
+      w = prev + (w - prev) * .4; prev = w;
+      t.lineWidth = w; t.beginPath(); t.moveTo(ax, ay); t.lineTo(bx, by); t.stroke();
+    }
+    if (useS) { g.save(); g.setTransform(1,0,0,1,0,0); g.globalAlpha = alpha; g.drawImage(scratch, 0, 0); g.restore(); }
+  } else {
+    g.globalAlpha = it.o ?? 1; g.strokeStyle = it.c; g.lineWidth = it.w;
+    if (it.tool === 'highlighter') { g.globalCompositeOperation = 'multiply'; g.lineCap = 'butt'; }
+    strokePath(g, it);
+  }
+  if (it.tool === 'pencil') {
+    const rand = seeded(it.id); g.globalAlpha = .35; g.globalCompositeOperation = 'source-over'; g.fillStyle = it.c;
+    const s = Math.max(.8, it.w * .35);
+    for (let i = 0; i < n; i++) for (let k = 0; k < 2; k++) g.fillRect(p[i*3] + (rand() - .5) * it.w * 1.6, p[i*3+1] + (rand() - .5) * it.w * 1.6, s, s);
+  }
+  g.restore();
+}
+function drawItem(g, it){
+  if (it.k === 'stroke') return drawStroke(g, it);
+  g.save();
+  if (it.k === 'shape') {
+    g.strokeStyle = it.c; g.lineWidth = it.w; g.lineCap = 'round'; g.lineJoin = 'round';
+    const {x1, y1, x2, y2} = it; g.beginPath();
+    if (it.shape === 'line' || it.shape === 'arrow') {
+      g.moveTo(x1, y1); g.lineTo(x2, y2);
+      if (it.shape === 'arrow' && Math.hypot(x2-x1, y2-y1) > 1) {
+        const a = Math.atan2(y2-y1, x2-x1), h = Math.max(14, it.w * 4);
+        for (const s of [-.45, .45]) { g.moveTo(x2, y2); g.lineTo(x2 - Math.cos(a+s)*h, y2 - Math.sin(a+s)*h); }
+      }
+    } else if (it.shape === 'rect') g.roundRect ? g.roundRect(Math.min(x1,x2), Math.min(y1,y2), Math.abs(x2-x1), Math.abs(y2-y1), 4) : g.rect(Math.min(x1,x2), Math.min(y1,y2), Math.abs(x2-x1), Math.abs(y2-y1));
+    else g.ellipse((x1+x2)/2, (y1+y2)/2, Math.abs(x2-x1)/2, Math.abs(y2-y1)/2, 0, 0, Math.PI*2);
+    if (it.fill && it.shape !== 'line' && it.shape !== 'arrow') { g.globalAlpha = .25; g.fillStyle = it.c; g.fill(); g.globalAlpha = 1; }
+    g.stroke();
+  } else if (it.k === 'text') {
+    g.fillStyle = it.c; g.font = it.w + 'px Inter, system-ui, sans-serif'; g.textBaseline = 'top';
+    textLines(it).forEach((l, i) => g.fillText(l, it.x1, it.y1 + i * it.w * 1.25));
+  } else {
+    const b = bounds(it);
+    g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.roundRect ? g.roundRect(b[0], b[1]+3, 220, b[3]-b[1], 6) : g.rect(b[0], b[1]+3, 220, b[3]-b[1]); g.fill();
+    g.fillStyle = it.c; g.beginPath(); g.roundRect ? g.roundRect(b[0], b[1], 220, b[3]-b[1], 6) : g.rect(b[0], b[1], 220, b[3]-b[1]); g.fill();
+    g.fillStyle = '#212121'; g.font = '18px Inter, system-ui, sans-serif'; g.textBaseline = 'top';
+    textLines(it).forEach((l, i) => g.fillText(l, it.x1 + 14, it.y1 + 14 + i * 22.5));
+  }
+  g.restore();
+}
+
+let mine = null, draft = null, lassoPath = null, moving = null, myLaser = [];
+const selection = new Set();
+function draw(){
+  raf = 0;
+  const now = Date.now();
+  if (baseDirty) {
+    bctx.setTransform(1,0,0,1,0,0); bctx.clearRect(0, 0, base.width, base.height); worldT(bctx);
+    for (const it of items.values()) if (!(moving && selection.has(it.id))) drawItem(bctx, it);
+    baseDirty = false;
+  }
+  ictx.setTransform(1,0,0,1,0,0); ictx.clearRect(0, 0, ink.width, ink.height); ictx.drawImage(base, 0, 0); worldT(ictx);
+  if (moving) { ictx.save(); ictx.translate(moving.dx, moving.dy); for (const id of selection) { const it = items.get(id); if (it) drawItem(ictx, it); } ictx.restore(); }
+  for (const it of live.values()) drawItem(ictx, it);
+  if (mine) drawItem(ictx, mine);
+  if (draft) drawItem(ictx, draft);
+
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle = (BG[roomData.bg] || BG.grid)[1]; ctx.fillRect(0, 0, cv.width, cv.height);
+  worldT(ctx); pattern();
+  ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(ink, 0, 0);
+  worldT(ctx);
+  const px = 1 / view.s;
+  if (selection.size) {
+    const b = selBounds();
+    if (b) { const dx = moving ? moving.dx : 0, dy = moving ? moving.dy : 0;
+      ctx.fillStyle = 'rgba(33,150,243,.08)'; ctx.strokeStyle = '#2196f3'; ctx.lineWidth = 1.5 * px; ctx.setLineDash([6*px, 4*px]);
+      ctx.fillRect(b[0]+dx-8*px, b[1]+dy-8*px, b[2]-b[0]+16*px, b[3]-b[1]+16*px); ctx.strokeRect(b[0]+dx-8*px, b[1]+dy-8*px, b[2]-b[0]+16*px, b[3]-b[1]+16*px); ctx.setLineDash([]); }
+  }
+  if (lassoPath && lassoPath.length > 1) {
+    ctx.strokeStyle = '#2196f3'; ctx.lineWidth = 1.5 * px; ctx.setLineDash([5*px, 4*px]); ctx.beginPath();
+    lassoPath.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); ctx.setLineDash([]);
+  }
+  let anim = false;
+  myLaser = myLaser.filter(t => now - t[2] < 700); if (myLaser.length) { laserTrail(myLaser, now); anim = true; }
+  for (const [peer, rp] of rptr) {
+    rp.x += (rp.tx - rp.x) * .35; rp.y += (rp.ty - rp.y) * .35;
+    rp.trail = rp.trail.filter(t => now - t[2] < 700);
+    if (rp.trail.length) laserTrail(rp.trail, now);
+    if (now - rp.last > 800) rp.f = 0;
+    if (!rp.f && !rp.trail.length) { rptr.delete(peer); continue; }
+    anim = true;
+    if (rp.f === 1) { ctx.fillStyle = rp.color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2*px; ctx.beginPath(); ctx.arc(rp.x, rp.y, 6*px, 0, 7); ctx.fill(); ctx.stroke(); }
+    if (rp.f) {
+      ctx.font = '600 ' + (12*px) + 'px Inter, system-ui, sans-serif'; ctx.textBaseline = 'top';
+      const w = ctx.measureText(rp.name).width + 12*px;
+      ctx.fillStyle = rp.color; ctx.fillRect(rp.x + 10*px, rp.y + 8*px, w, 18*px);
+      ctx.fillStyle = '#fff'; ctx.fillText(rp.name, rp.x + 16*px, rp.y + 11*px);
+    }
+  }
+  if (anim || live.size) req();
+}
+function laserTrail(tr, now){
+  const px = 1 / view.s;
+  ctx.lineCap = 'round';
+  for (let i = 1; i < tr.length; i++) {
+    const a = Math.max(0, 1 - (now - tr[i][2]) / 700);
+    ctx.strokeStyle = 'rgba(255,23,68,' + (a * .8) + ')'; ctx.lineWidth = 6 * px * (.4 + .6 * a);
+    ctx.beginPath(); ctx.moveTo(tr[i-1][0], tr[i-1][1]); ctx.lineTo(tr[i][0], tr[i][1]); ctx.stroke();
+  }
+  const h = tr[tr.length - 1];
+  if (now - h[2] < 150) { ctx.fillStyle = 'rgba(255,23,68,.3)'; ctx.beginPath(); ctx.arc(h[0], h[1], 14*px, 0, 7); ctx.fill(); ctx.fillStyle = '#ff1744'; ctx.beginPath(); ctx.arc(h[0], h[1], 6*px, 0, 7); ctx.fill(); }
+}
+function pattern(){
+  const bg = roomData.bg || 'grid'; if (bg === 'blank' || bg === 'dark') return;
+  const gap = 40; if (gap * view.s < 10) return;
+  const [l, t] = toWorld(0, 0), [r, b] = toWorld(W, H), sx = Math.floor(l/gap)*gap, sy = Math.floor(t/gap)*gap;
+  ctx.lineWidth = 1 / view.s;
+  if (bg === 'dots') { ctx.fillStyle = '#b0b7c3'; const s = 2.6 / view.s; for (let x = sx; x <= r; x += gap) for (let y = sy; y <= b; y += gap) ctx.fillRect(x - s/2, y - s/2, s, s); return; }
+  ctx.strokeStyle = bg === 'grid' ? '#e3e7ee' : '#b8d4f0'; ctx.beginPath();
+  for (let y = sy; y <= b; y += gap) { ctx.moveTo(l, y); ctx.lineTo(r, y); }
+  if (bg === 'grid') for (let x = sx; x <= r; x += gap) { ctx.moveTo(x, t); ctx.lineTo(x, b); }
+  ctx.stroke();
+}
+function setView(s, ox, oy){ view.s = Math.max(.2, Math.min(6, s)); view.ox = ox; view.oy = oy; $('#zoomTxt').textContent = Math.round(view.s * 100) + '%'; baseDirty = true; req(); }
+function resetView(){ setView(1, 0, 0); }
+
+// ================================================================ network: live (lossy) layer
+let segBuf = [], segTimer = 0, ptrSeq = 0, lastPres = 0;
+function emitSeg(final){
+  if (WS) { if (mine && segBuf.length) wsSend({ type: 'append', id: mine.id, pts: segBuf }); segBuf = []; return; }
+  if (!mine || !room) { segBuf = []; return; }
+  if (!segBuf.length && !final) return;
+  const data = { id: mine.id, tool: mine.tool, c: mine.c, w: mine.w, o: mine.o, i: mine.pts.length - segBuf.length, pts: segBuf };
+  segBuf = [];
+  stats.emitOut++;
+  room.emit('seg', data).catch(() => {});
+}
+function onSeg(msg){
+  if (msg.sameTab) return;
+  stats.emitIn++;
+  if (Math.random() < simLoss) { stats.simDrop++; return; }
+  const d = msg.data; if (!d || typeof d.id !== 'string' || items.has(d.id)) return;
+  if (d.cancel) { live.delete(d.id); req(); return; }
+  let l = live.get(d.id);
+  if (!l) { l = { id: d.id, k: 'stroke', tool: TOOLS[d.tool] && TOOLS[d.tool].stroke ? d.tool : 'pen', c: col(d.c), w: num(d.w, 3), o: num(d.o, 1), pts: [], seen: Date.now() }; live.set(d.id, l); }
+  const pts = Array.isArray(d.pts) ? d.pts.filter(v => typeof v === 'number') : [];
+  const i = num(d.i);
+  if (i > l.pts.length) stats.gaps++;                 // a packet in between was lost
+  if (i >= l.pts.length || l.pts.length === 0) l.pts.push(...pts);
+  l.seen = Date.now();
+  if (l.pts.length > 60000) live.delete(d.id);
+  req();
+}
+setInterval(() => { const now = Date.now(); for (const [id, l] of live) if (now - l.seen > 8000) live.delete(id); }, 2000);
+function sendPointer(x, y, f){
+  const now = Date.now();
+  if (WS) {
+    if (f && now - lastPres < 50) return;               // 20 updates/s, newest wins
+    lastPres = now;
+    wsSend(f ? { type: 'pointer', x: r1(x), y: r1(y), f, seq: ++ptrSeq } : { type: 'pointer', f: 0, seq: ++ptrSeq }, true);
+    return;
+  }
+  if (!room) return;
+  if (f && now - lastPres < 90) return;               // ~10 updates/s, leaves room for stroke packets
+  lastPres = now; stats.presOut++;
+  room.presence({ p: f ? [r1(x), r1(y), f, ++ptrSeq] : null }).catch(() => {});
+}
+function onPeerPresence(peer){
+  if (peer.isMe) return;
+  stats.presIn++;
+  const pr = peer.presence || {}, p = pr.p;
+  if (!Array.isArray(p) || p.length < 4) { const rp = rptr.get(peer.peer); if (rp) rp.f = 0; return; }
+  if (Math.random() < simLoss) { stats.simDrop++; return; }
+  const [x, y, f, seq] = p.map(v => num(v));
+  let rp = rptr.get(peer.peer);
+  if (!rp) { rp = { x, y, tx: x, ty: y, f: 0, trail: [], seq: seq - 1, last: 0 }; rptr.set(peer.peer, rp); }
+  if (seq <= rp.seq) return;                           // older than what we drew
+  if (seq > rp.seq + 1) stats.gaps += Math.min(50, seq - rp.seq - 1);
+  rp.seq = seq; rp.tx = x; rp.ty = y; rp.f = f === 2 ? 2 : 1; rp.last = Date.now();
+  rp.name = String(pr.name || 'Someone').slice(0, 24); rp.color = col(pr.color);
+  if (rp.f === 2) rp.trail.push([x, y, Date.now()]);
+  req();
+}
+
+// ================================================================ input
+let active = null, start = null, erased = [], lastPt = null;
+function down(sx, sy, pr, eraserEnd){
+  const [x, y] = toWorld(sx, sy);
+  let t = tool; if (eraserEnd && TOOLS[t].stroke) t = 'eraser';
+  active = t; start = [x, y];
+  if (TOOLS[t].stroke) {
+    const st = setts[t];
+    mine = { id: newId(), k: 'stroke', uid: sid, tool: t, c: t === 'eraser' ? '#000000' : color, w: st.w, o: t === 'eraser' ? 1 : st.o, pts: [r1(x), r1(y), Math.round(pr*100)/100], t: Date.now() };
+    segBuf = WS ? [] : mine.pts.slice(); lastPt = [x, y];
+    if (WS) wsSend({ type: 'add', live: true, item: toWire(mine) });   // others start drawing it now
+    clearInterval(segTimer); segTimer = setInterval(() => emitSeg(false), WS ? 40 : 80);
+    sendPointer(x, y, 1);
+  } else if (TOOLS[t].shape) {
+    draft = { id: newId(), k: 'shape', uid: sid, shape: t, c: color, w: setts[t].w, fill: fillShapes, x1: x, y1: y, x2: x, y2: y, t: Date.now() };
+  } else if (t === 'objeraser') { erased = []; eraseAt(x, y); }
+  else if (t === 'lasso') {
+    const b = selBounds(), m = 16 / view.s;
+    if (b && x > b[0]-m && x < b[2]+m && y > b[1]-m && y < b[3]+m) { moving = { dx: 0, dy: 0 }; baseDirty = true; }
+    else { selection.clear(); lassoPath = [[x, y]]; updateSel(); }
+  } else if (t === 'laser') { myLaser.push([x, y, Date.now()]); sendPointer(x, y, 2); }
+  req();
+}
+function move(sx, sy, pr){
+  if (!active) return;
+  const [x, y] = toWorld(sx, sy);
+  if (TOOLS[active].stroke && mine) {
+    if (Math.hypot(x - lastPt[0], y - lastPt[1]) < .8 / view.s || mine.pts.length > 29000) return;
+    lastPt = [x, y];
+    const add = [r1(x), r1(y), Math.round(pr*100)/100];
+    mine.pts.push(...add); segBuf.push(...add);
+    if (segBuf.length >= 120) emitSeg(false);
+    sendPointer(x, y, 1);
+  } else if (draft) { draft.x2 = x; draft.y2 = y; }
+  else if (active === 'objeraser') eraseAt(x, y);
+  else if (active === 'lasso') { if (moving) { moving.dx = x - start[0]; moving.dy = y - start[1]; } else lassoPath.push([x, y]); }
+  else if (active === 'laser') { myLaser.push([x, y, Date.now()]); sendPointer(x, y, 2); }
+  req();
+}
+function up(){
+  const t = active; active = null; if (!t) return;
+  sendPointer(0, 0, 0);
+  if (TOOLS[t].stroke && mine) {
+    clearInterval(segTimer); emitSeg(true);
+    const s = mine; mine = null;
+    if (WS) { wsSend({ type: 'end', id: s.id }); items.set(s.id, s); baseDirty = true; } else save(s);
+    pushUndo({ type: 'add', items: [copyItem(s)] });
+  } else if (draft) {
+    const d = draft; draft = null;
+    if (Math.hypot(d.x2 - d.x1, d.y2 - d.y1) * view.s > 4) { save(d); pushUndo({ type: 'add', items: [copyItem(d)] }); }
+  } else if (t === 'objeraser') { if (erased.length) pushUndo({ type: 'remove', items: erased }); erased = []; }
+  else if (t === 'lasso') {
+    if (moving) {
+      const { dx, dy } = moving; moving = null; baseDirty = true;
+      if (Math.hypot(dx, dy) > .5) {
+        const before = [], after = [];
+        for (const id of selection) { const it = items.get(id); if (!it) continue; before.push(copyItem(it)); const n = copyItem(it); translate(n, dx, dy); after.push(copyItem(n)); save(n); }
+        if (after.length) pushUndo({ type: 'move', before, after });
+      }
+    } else if (lassoPath) {
+      const path = lassoPath; lassoPath = null;
+      if (path.length > 2) for (const it of items.values()) if (!(it.k === 'stroke' && it.tool === 'eraser') && samples(it).some(([x, y]) => inPoly(x, y, path))) selection.add(it.id);
+      updateSel();
+    }
+  }
+  req();
+}
+function cancel(){
+  const t = active; active = null; if (!t) return;
+  sendPointer(0, 0, 0);
+  if (mine) { clearInterval(segTimer); if (WS) wsSend({ type: 'remove', ids: [mine.id] }); else if (room) room.emit('seg', { id: mine.id, cancel: true }).catch(() => {}); mine = null; segBuf = []; }
+  draft = null; lassoPath = null; if (moving) { moving = null; baseDirty = true; }
+  if (t === 'objeraser' && erased.length) { pushUndo({ type: 'remove', items: erased }); erased = []; }
+  req();
+}
+function eraseAt(x, y){
+  const r = setts.objeraser.w / 2 / view.s;
+  for (const it of [...items.values()]) {
+    if (it.k === 'stroke' && it.tool === 'eraser') continue;
+    if (hit(it, x, y, r)) { erased.push(copyItem(it)); selection.delete(it.id); drop(it.id); }
+  }
+}
+function selBounds(){
+  let b = null;
+  for (const id of selection) { const it = items.get(id); if (!it) continue; const c = bounds(it); b = b ? [Math.min(b[0],c[0]), Math.min(b[1],c[1]), Math.max(b[2],c[2]), Math.max(b[3],c[3])] : c; }
+  return b;
+}
+function updateSel(){
+  const on = selection.size > 0 && tool === 'lasso';
+  $('#selbar').hidden = !on; $('#selN').textContent = selection.size + ' selected'; req();
+}
+$('#sDel').onclick = () => { const gone = [...selection].map(id => items.get(id)).filter(Boolean).map(copyItem); gone.forEach(it => drop(it.id)); selection.clear(); if (gone.length) pushUndo({ type: 'remove', items: gone }); updateSel(); };
+$('#sDup').onclick = () => {
+  const copies = [];
+  for (const id of selection) { const it = items.get(id); if (!it) continue; const c = copyItem(it); c.id = newId(); c.uid = sid; c.t = Date.now(); translate(c, 24, 24); copies.push(c); save(c); }
+  selection.clear(); copies.forEach(c => selection.add(c.id)); if (copies.length) pushUndo({ type: 'add', items: copies.map(copyItem) }); updateSel();
+};
+$('#sX').onclick = () => { selection.clear(); updateSel(); };
+
+// pointers: one pointer draws; two or more (or the Move tool) pan & pinch-zoom
+const gp = new Map(); let dp = null, dpType = '', dpPos = [0,0], tapAt = null, g0 = null;
+const loc = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const pressure = e => e.pointerType === 'pen' ? Math.max(.05, Math.min(1, e.pressure || .5)) : 1;
+function focal(){ let x = 0, y = 0; for (const [a, b] of gp.values()) { x += a; y += b; } return [x / gp.size, y / gp.size]; }
+function spread(f){ let d = 0; for (const [a, b] of gp.values()) d += Math.hypot(a - f[0], b - f[1]); return d / gp.size; }
+function beginG(){ if (!gp.size) return; const f = focal(); g0 = { s: view.s, w: toWorld(f[0], f[1]), d: gp.size > 1 ? spread(f) : 0 }; }
+function updG(){ if (!gp.size || !g0) return; const f = focal(); let s = g0.s; if (gp.size > 1 && g0.d > 0) s = g0.s * spread(f) / g0.d; s = Math.max(.2, Math.min(6, s)); setView(s, f[0] - g0.w[0] * s, f[1] - g0.w[1] * s); }
+cv.addEventListener('pointerdown', e => {
+  try { cv.setPointerCapture(e.pointerId); } catch(_) {}
+  const pos = loc(e), pen = e.pointerType === 'pen';
+  if (pen && !pencilSeen) { pencilSeen = true; if (!pencilOnly) { pencilOnly = true; toast('Pencil detected: draw with the pencil, pan and zoom with fingers'); } }
+  const canDraw = tool !== 'hand' && e.button === 0 && (!pencilOnly || pen || e.pointerType === 'mouse');
+  if (canDraw && dp === null && !gp.size) { dp = e.pointerId; dpType = e.pointerType; dpPos = pos; tapAt = pos; down(pos[0], pos[1], pressure(e), (e.buttons & 32) !== 0); return; }
+  if (dp !== null) { if (dpType === 'pen') return; cancel(); gp.set(dp, dpPos); dp = null; tapAt = null; }
+  gp.set(e.pointerId, pos); beginG();
+});
+cv.addEventListener('pointermove', e => {
+  if (e.pointerId === dp) {
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : []; const list = evs.length ? evs : [e];
+    for (const ce of list) { const p = loc(ce); move(p[0], p[1], pressure(ce)); dpPos = p; }
+  } else if (gp.has(e.pointerId)) { gp.set(e.pointerId, loc(e)); updG(); }
+});
+function endPtr(e){
+  if (e.pointerId === dp) {
+    dp = null; const at = tapAt; tapAt = null; up();
+    const p = loc(e);
+    if (e.type === 'pointerup' && (tool === 'text' || tool === 'note') && at && Math.hypot(p[0] - at[0], p[1] - at[1]) < 12) askText(toWorld(p[0], p[1]));
+  } else if (gp.delete(e.pointerId)) beginG();
+}
+cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
+cv.addEventListener('wheel', e => { e.preventDefault(); const p = loc(e), w = toWorld(p[0], p[1]); const s = Math.max(.2, Math.min(6, view.s * Math.exp(-e.deltaY / (e.ctrlKey ? 100 : 400)))); setView(s, p[0] - w[0] * s, p[1] - w[1] * s); }, { passive: false });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea') || $('#app').hidden) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && selection.size) $('#sDel').click();
+});
+
+// ================================================================ UI: toolbar
+function buildTools(){
+  const shape = TOOLS[tool].shape ? tool : lastShape;
+  const order = ['hand', '|', 'pen', 'pencil', 'fountain', 'marker', 'highlighter', '|', 'eraser', 'objeraser', 'lasso', '|', shape, 'text', 'note', 'laser', '|'];
+  const usesColor = t => (TOOLS[t].stroke && t !== 'eraser') || TOOLS[t].shape || t === 'text';
+  let h = order.map(t => t === '|' ? '<span class="sep"></span>' :
+    `<button class="t" data-t="${t}" aria-pressed="${tool === t}" aria-label="${esc(TOOLS[t].label)}" title="${esc(TOOLS[t].label)}"><svg class="i"><use href="#${TOOLS[t].icon}"/></svg>${tool === t && usesColor(t) ? `<i style="background:${color}"></i>` : ''}</button>`).join('');
+  h += recent.slice(0, 4).map(c => `<button class="sw" data-c="${c}" style="background:${c}" aria-pressed="${c === color}" aria-label="Color ${c}"></button>`).join('');
+  h += `<button class="rainbow" id="moreColors" aria-label="More colors"><span style="background:${color}"></span></button>`;
+  $('#tools').innerHTML = h;
+}
+$('#tools').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'moreColors') return colorSheet();
+  if (b.dataset.c) return setColor(b.dataset.c);
+  const t = b.dataset.t; if (!t) return;
+  if (tool === t && (setts[t] || t === 'note')) return toolSheet(t);
+  selectTool(t);
+});
+function selectTool(t){ if (TOOLS[t].shape) lastShape = t; tool = t; if (t !== 'lasso') selection.clear(); buildTools(); updateSel(); }
+function setColor(c){
+  color = c; recent = [c, ...recent.filter(x => x !== c)].slice(0, 4);
+  if (!((TOOLS[tool].stroke && tool !== 'eraser') || TOOLS[tool].shape || tool === 'text')) tool = 'pen';
+  buildTools();
+}
+
+// ================================================================ UI: sheets, dialogs, panel
+const layer = $('#layer');
+function closeLayer(){ layer.innerHTML = ''; if (panelTab) { panelTab = null; } }
+function sheet(html, cls){
+  layer.innerHTML = `<div class="scrim ${cls || ''}" id="scrim">${html}</div>`;
+  $('#scrim').addEventListener('click', e => { if (e.target.id === 'scrim') closeLayer(); });
+}
+function toolSheet(t){
+  const draw = () => {
+    const st = setts[t], T = TOOLS[t];
+    let h = `<div class="sheet"><h3>${T.shape ? 'Shapes' : esc(T.label)}</h3>`;
+    if (T.shape) h += `<div class="chips">${['line','arrow','rect','ellipse'].map(s => `<button data-s="${s}" aria-pressed="${s === t}"><svg class="i" style="width:18px;height:18px"><use href="#${s}"/></svg>${TOOLS[s].label}</button>`).join('')}</div>` +
+      (t === 'rect' || t === 'ellipse' ? `<label class="mi"><input type="checkbox" id="fill" ${fillShapes ? 'checked' : ''} style="width:22px;height:22px;accent-color:var(--pri)"> Fill shape</label>` : '');
+    if (t === 'note') h += `<p class="note">Note color · tap the board to place a note</p><div class="chips">${NOTE_COLORS.map(c => `<button data-n="${c}" aria-pressed="${c === noteColor}" style="background:${c};width:48px;border-color:${c === noteColor ? 'var(--pri)' : 'transparent'}" aria-label="Note color"></button>`).join('')}</div>`;
+    if (st) h += `<label class="rng"><span>${t === 'text' ? 'Font size' : 'Size'} <b id="wv">${st.w.toFixed(1)}</b></span><input type="range" id="w" min="${T.min}" max="${T.max}" step="0.5" value="${st.w}"></label>`;
+    if (st && T.stroke && t !== 'eraser') h += `<label class="rng"><span>Opacity <b id="ov">${Math.round(st.o * 100)}%</b></span><input type="range" id="o" min="0.1" max="1" step="0.05" value="${st.o}"></label><canvas class="prev" id="pv"></canvas>`;
+    if (t === 'objeraser') h += '<p class="note">Removes whole strokes and objects you touch.</p>';
+    if (t === 'eraser') h += '<p class="note">Erases pixels, like a real eraser. A stylus eraser button works too.</p>';
+    sheet(h + '</div>');
+    const pv = $('#pv');
+    const preview = () => {
+      if (!pv) return; const r = pv.getBoundingClientRect(), d = dpr, g = pv.getContext('2d');
+      pv.width = r.width * d; pv.height = r.height * d; g.setTransform(d, 0, 0, d, 0, 0);
+      const it = { id: 'preview', k: 'stroke', tool: t, c: color, w: st.w, o: st.o, pts: [] };
+      for (let i = 0; i <= 40; i++) { const k = i / 40; it.pts.push(24 + k * (r.width - 48), r.height / 2 + Math.sin(k * Math.PI * 2) * 16, .3 + .7 * Math.sin(k * Math.PI)); }
+      drawItem(g, it);
+    };
+    preview();
+    const w = $('#w'); if (w) w.oninput = () => { st.w = +w.value; $('#wv').textContent = st.w.toFixed(1); preview(); };
+    const o = $('#o'); if (o) o.oninput = () => { st.o = +o.value; $('#ov').textContent = Math.round(st.o * 100) + '%'; preview(); };
+    const f = $('#fill'); if (f) f.onchange = () => { fillShapes = f.checked; };
+    layer.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { selectTool(b.dataset.s); t = b.dataset.s; draw(); });
+    layer.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { noteColor = b.dataset.n; draw(); });
+  };
+  draw();
+}
+function colorSheet(){
+  sheet(`<div class="sheet"><h3>Colors</h3><div class="grid">${PALETTE.map(c => `<button data-c="${c}" style="background:${c}" aria-pressed="${c === color}" aria-label="${c}"></button>`).join('')}</div>
+    <label class="mi" style="margin-top:14px"><input type="color" id="custom" value="${color}" style="width:44px;height:44px;border:0;background:none;padding:0"> Custom color…</label></div>`);
+  layer.querySelectorAll('.grid [data-c]').forEach(b => b.onclick = () => { setColor(b.dataset.c); closeLayer(); });
+  $('#custom').onchange = e => { setColor(e.target.value); closeLayer(); };
+}
+function dialog(title, body, actions){
+  sheet(`<div class="dlg"><h3>${esc(title)}</h3>${body}<div class="row">${actions.map((a, i) => `<button class="btn ${a.p ? 'p' : 'g'}" data-a="${i}">${esc(a.label)}</button>`).join('')}</div></div>`, 'dlgwrap');
+  layer.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const a = actions[+b.dataset.a]; const keep = a.fn && a.fn() === false; if (!keep) closeLayer(); });
+}
+function askText(at){
+  const isNote = tool === 'note';
+  dialog(isNote ? 'Sticky note' : 'Add text', '<textarea id="tx" maxlength="500" placeholder="Type here…"></textarea>', [
+    { label: 'Cancel' },
+    { label: 'Add', p: 1, fn: () => {
+      const v = $('#tx').value.trim(); if (!v) return;
+      const it = isNote ? { id: newId(), k: 'note', uid: sid, x1: at[0], y1: at[1], text: v, c: noteColor, w: 18, t: Date.now() }
+                        : { id: newId(), k: 'text', uid: sid, x1: at[0], y1: at[1], text: v, c: color, w: setts.text.w, t: Date.now() };
+      save(it); pushUndo({ type: 'add', items: [copyItem(it)] });
+    } }
+  ]);
+  setTimeout(() => { const tx = $('#tx'); if (tx) tx.focus(); }, 50);
+}
+function menu(){
+  const host = isHost();
+  sheet(`<div class="sheet">
+    <button class="mi" data-m="bg">Background<small>${esc((BG[roomData.bg] || BG.grid)[0])}</small></button>
+    <button class="mi" data-m="pencil">Draw with pencil only<small>${pencilOnly ? 'On' : 'Off'}</small></button>
+    <button class="mi" data-m="net">Network: reliable vs live</button>
+    <button class="mi" data-m="zoom">Reset zoom</button>
+    <button class="mi" data-m="info">Room info &amp; invite</button>
+    <button class="mi" data-m="clear" ${host ? '' : 'disabled'}>Clear board<small>${host ? 'Everyone' : 'Host only'}</small></button>
+    <button class="mi" data-m="leave">Leave room</button></div>`);
+  layer.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
+    const m = b.dataset.m;
+    if (m === 'bg') return sheet(`<div class="sheet"><h3>Background</h3>${Object.entries(BG).map(([k, v]) => `<button class="mi" data-bg="${k}">${v[0]}<small>${(roomData.bg || 'grid') === k ? '✓' : ''}</small></button>`).join('')}</div>`),
+      layer.querySelectorAll('[data-bg]').forEach(x => x.onclick = () => { roomData.bg = x.dataset.bg; baseDirty = true; req(); if (WS) wsSend({ type: 'background', background: x.dataset.bg }); else { stats.dbOut++; roomRef.update({ bg: x.dataset.bg }).catch(() => toast('Could not change the background')); } closeLayer(); });
+    if (m === 'pencil') { pencilOnly = !pencilOnly; toast(pencilOnly ? 'Pencil only: fingers pan and zoom' : 'Fingers draw again'); return closeLayer(); }
+    if (m === 'net') return openPanel('net');
+    if (m === 'zoom') { resetView(); return closeLayer(); }
+    if (m === 'info') return roomInfo();
+    if (m === 'clear') return dialog('Clear the board?', '<p>This erases everything for all participants.</p>', [{ label: 'Cancel' }, { label: 'Clear', p: 1, fn: clearBoard }]);
+    if (m === 'leave') return dialog('Leave room?', '<p>The board stays saved in the room for everyone.</p>', [{ label: 'Stay' }, { label: 'Leave', p: 1, fn: leaveRoom }]);
+  });
+}
+async function clearBoard(){
+  if (WS) { wsSend({ type: 'clear' }); items.clear(); live.clear(); selection.clear(); undoS = []; redoS = []; baseDirty = true; req(); updateTop(); updateSel(); toast('Board cleared'); return; }
+  const ids = [...items.keys()]; undoS = []; redoS = []; selection.clear(); updateTop(); updateSel();
+  for (let i = 0; i < ids.length; i += 10) await Promise.all(ids.slice(i, i + 10).map(id => { drop(id); return Promise.resolve(); }));
+  toast('Board cleared');
+}
+function roomInfo(){
+  if (WS) {
+    const hostU = wsUsers.find(u => u.sid === String(hostId));
+    const invite = `Join my CollabBoard room "${roomData.name}": open ${location.origin} in any browser, tap Join room, and use the password I send you.`;
+    return dialog(String(roomData.name || 'Room'), `<p>${people().length} here · host: ${esc(hostU ? hostU.name : '?')}</p><p>Anyone who can open <b>${esc(location.origin)}</b> can join with the room name and password, in any browser or the CollabBoard app.</p>`,
+      [{ label: 'Copy invite', fn: () => { navigator.clipboard.writeText(invite).then(() => toast('Invite copied'), () => toast('Copy not allowed here')); } }, { label: 'OK', p: 1 }]);
+  }
+  const hostP = people().find(p => p.sid === roomData.host);
+  const invite = `Join my CollabBoard room "${roomData.name}". Open the same CollabBoard link, tap Join room and use the password I send you.`;
+  dialog(String(roomData.name || 'Room'), `<p>${people().length} here · created by ${esc(roomData.hostName || '?')}${hostP ? '' : ' (host role passes to whoever joined first)'}</p>
+    <p>To invite someone: share this CollabBoard page with them from its Share menu (at least Contributor access), then send them the room name and password.</p>`,
+    [{ label: 'Copy invite', fn: () => { navigator.clipboard.writeText(invite).then(() => toast('Invite copied'), () => toast('Copy not allowed here')); } }, { label: 'OK', p: 1 }]);
+}
+
+function openPanel(tab){
+  panelTab = tab; if (tab === 'chat') { unread = 0; lastSeen = Date.now(); } updateTop();
+  layer.innerHTML = `<div class="scrim" id="scrim" style="align-items:stretch"></div><aside class="panel"><div class="tabs">${[['people','People'],['chat','Chat'],['net','Network']].map(([k, l]) => `<button data-tab="${k}" aria-pressed="${k === tab}">${l}</button>`).join('')}</div><div class="pbody" id="pbody"></div><div id="pfoot"></div></aside>`;
+  $('#scrim').onclick = () => { panelTab = null; layer.innerHTML = ''; };
+  layer.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => openPanel(b.dataset.tab));
+  renderPanel();
+  if (tab === 'chat') {
+    $('#pfoot').innerHTML = '<form class="compose" id="cf"><input id="cin" maxlength="500" placeholder="Message…" aria-label="Message"><button class="ib" aria-label="Send"><svg class="i"><use href="#send"/></svg></button></form>';
+    $('#cf').onsubmit = e => {
+      e.preventDefault(); const v = $('#cin').value.trim(); if (!v) return; $('#cin').value = '';
+      if (WS) { wsSend({ type: 'chat', text: v }); return; }
+      stats.dbOut++; db.collection('rooms/' + key + '/chat').add({ from: myName, sid, text: v, t: Date.now() }).catch(() => toast('Message not sent'));
+    };
+  }
+}
+function renderPanel(){
+  const pb = $('#pbody'); if (!pb) return;
+  if (panelTab === 'people') {
+    const ps = people(), hostSid = WS ? String(hostId) : (() => { const h = roomData.host; return ps.some(p => p.sid === h) ? h : ps.slice().sort((a, b) => num(a.j) - num(b.j))[0].sid; })();
+    pb.innerHTML = `<p class="note">${ps.length} in “${esc(roomData.name || '')}”${room || WS ? '' : ' · live presence unavailable'}</p>` + ps.map(p => `<div class="person"><span class="av" style="background:${col(p.color)}">${esc(String(p.name || '?').slice(0, 1).toUpperCase())}</span><span>${esc(p.name || 'Someone')}${p.sid === sid ? ' (you)' : ''}</span>${p.sid === hostSid ? '<span class="tag">Host</span>' : ''}</div>`).join('');
+  } else if (panelTab === 'chat') {
+    pb.innerHTML = chat.length ? '<div class="msgs">' + chat.map(m => !m.from ? `<div class="sys">${esc(String(m.text || ''))}</div>` : `<div class="m ${m.sid === sid ? 'me' : ''}">${m.sid === sid ? '' : `<b>${esc(String(m.from || 'Someone').slice(0, 24))}</b>`}${esc(String(m.text || ''))}</div>`).join('') + '</div>' : '<p class="note" style="text-align:center;margin-top:40px">No messages yet</p>';
+    pb.scrollTop = pb.scrollHeight;
+  } else if (panelTab === 'net') {
+    const s = stats;
+    if (WS) {
+      pb.innerHTML = `<div class="stat"><h4>TCP · WebSocket to ${esc(location.host)}</h4><p>Room login, every stroke (streamed while you draw), shapes, erase, chat. Reliable and in order. Late joiners get the whole board.</p>
+        <div class="kv">Messages sent<b>${s.dbOut}</b></div><div class="kv">Messages received<b>${s.dbIn}</b></div><div class="kv">Ping (round trip)<b>${rtt === null ? '–' : rtt + ' ms'}</b></div><div class="kv">Items on board<b>${items.size}</b></div></div>
+        <div class="stat"><h4>Live pointers · newest wins</h4><p>Pointers and laser, 20 per second. App users send them over real UDP; browsers can't use UDP, so the server relays them to you over this WebSocket.</p>
+        <div class="kv">Pointer updates sent<b>${s.presOut}</b></div><div class="kv">Pointer packets received<b>${s.presIn}</b></div><div class="kv">Skipped or lost (sequence gaps)<b>${s.gaps}</b></div><div class="kv">Dropped by simulator<b>${s.simDrop}</b></div></div>
+        <label class="rng"><span>Simulated pointer packet loss <b>${Math.round(simLoss * 100)}%</b></span><input type="range" id="loss" min="0" max="0.9" step="0.1" value="${simLoss}"></label>
+        <p class="note">Try 50%: other people's pointers and laser get choppy, but every stroke still arrives perfectly over TCP.</p>`;
+    } else {
+      pb.innerHTML = `<div class="stat"><h4>Reliable channel · like TCP</h4><p>Room login, finished strokes, shapes, erase, chat. Saved, ordered, never lost. Late joiners get all of it.</p>
+        <div class="kv">Writes sent<b>${s.dbOut}</b></div><div class="kv">Changes received<b>${s.dbIn}</b></div><div class="kv">Items on board<b>${items.size}</b></div></div>
+        <div class="stat"><h4>Live channel · like UDP</h4><p>Strokes while drawing, pointers, laser. Instant, newest wins, may drop.</p>
+        <div class="kv">Stroke packets sent<b>${s.emitOut}</b></div><div class="kv">Stroke packets received<b>${s.emitIn}</b></div><div class="kv">Pointer updates sent<b>${s.presOut}</b></div><div class="kv">Pointer updates received<b>${s.presIn}</b></div><div class="kv">Skipped or lost (sequence gaps)<b>${s.gaps}</b></div><div class="kv">Dropped by simulator<b>${s.simDrop}</b></div></div>
+        <label class="rng"><span>Simulated packet loss <b>${Math.round(simLoss * 100)}%</b></span><input type="range" id="loss" min="0" max="0.9" step="0.1" value="${simLoss}"></label>
+        <p class="note">Try 50% with a friend drawing: their live stroke and laser get choppy, but the moment they lift the pen the finished stroke appears perfectly, because it comes over the reliable channel.</p>
+        <p class="note">This edition runs on Claude's realtime channel. The server.py edition uses real TCP and UDP sockets.</p>`;
+    }
+    $('#loss').oninput = e => { simLoss = +e.target.value; };
+  }
+}
+setInterval(() => { if (panelTab === 'net' && !document.activeElement?.matches('#loss')) renderPanel(); }, 700);
+
+function updateTop(){
+  const n = people().length;
+  $('#rSub').textContent = n + ' in room' + (isHost() ? ' · you are host' : '');
+  $('#pCount').textContent = n;
+  $('#bUndo').disabled = !undoS.length; $('#bRedo').disabled = !redoS.length;
+  const u = $('#unread'); u.hidden = !unread; u.textContent = unread;
+}
+$('#bUndo').onclick = undo; $('#bRedo').onclick = redo;
+$('#bPeople').onclick = () => openPanel('people');
+$('#bChat').onclick = () => openPanel('chat');
+$('#bMenu').onclick = menu;
+$('#bInfo').onclick = roomInfo;
+$('#bLeave').onclick = () => dialog('Leave room?', '<p>The board stays saved in the room for everyone.</p>', [{ label: 'Stay' }, { label: 'Leave', p: 1, fn: leaveRoom }]);
+$('#zoomChip').onclick = resetView;
+}
+</script>
+</body>
+</html>

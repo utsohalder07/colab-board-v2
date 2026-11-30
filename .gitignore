@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.DS_Store
+.vscode/
+.idea/
+web/test/output/
+# Flutter
+app/build/
+app/.dart_tool/
+app/.flutter-plugins*
+app/*.iml
